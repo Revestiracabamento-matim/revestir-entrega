@@ -2246,10 +2246,19 @@ function _secPendencia(e){
         resps.map(function(r){return '<option value="'+r+'"'+(it.responsavel===r?' selected':'')+'>'+RESP_LABELS[r]+'</option>';}).join('')+
       '</select></div></div>';
   }).join('');
+  // v72: os produtos lidos da nota na saida viram botoes — toca e o nome e a quantidade entram sozinhos
+  var Ln=_notaItens(e), chips='';
+  if(Ln.length){
+    chips='<div style="font-size:12px;font-weight:600;color:#7a4b00;margin:0 0 6px">Toque no produto da nota:</div>'+
+      Ln.map(function(it,k){var sel=_pendIdx(it.desc)>=0;
+        return '<button type="button" class="fin-btn fin-full '+(sel?'sel-warn':'')+'" id="pendNota'+k+'" onclick="pendDaNota('+k+')" style="flex-direction:row;justify-content:flex-start;gap:10px;margin-bottom:6px;text-align:left">'+
+          '<span class="ico">'+(sel?'<i class=ic-ok></i>':'<i class=ic-mais></i>')+'</span><span style="font-size:13px;font-weight:600">'+esc(it.qtd)+' — '+esc(it.desc)+'</span></button>';}).join('')+
+      '<div style="font-size:12px;color:#7a4b00;margin:8px 0 6px">'+(rows?'Ajuste a quantidade se foi só uma parte, e marque o motivo e o responsável:':'Se o produto não estiver na lista, use "+ adicionar item".')+'</div>';
+  }
   var titulo=parcial?'<i class=ic-lista></i> O que ficou faltando? (obrigatório — marque o motivo e o responsável de cada item)':'<i class=ic-lista></i> Quais produtos tiveram problema? (obrigatório — um item por produto afetado)';
   var rodape=parcial?'Ao finalizar, os itens que continuarem sem marcar "Entregue" viram a próxima viagem desta O.S.':'Esses produtos foram entregues mesmo com o problema. Cada um fica registrado separadamente para ocorrências e bonificação.';
   return '<div class="fin-section" style="background:var(--warn-l);border:1px solid var(--warn);border-radius:12px;padding:12px">'+
-    '<div class="fin-label">'+titulo+'</div>'+rows+
+    '<div class="fin-label">'+titulo+'</div>'+chips+rows+
     '<button class="btn btn-ghost btn-sm" onclick="addPendItem()">+ adicionar item</button>'+
     '<div style="font-size:12px;color:#92400e;margin-top:8px">'+rodape+'</div></div>';
 }
@@ -2264,6 +2273,20 @@ function _secResp(){
   var ks=['equipe','separacao','fornecedor','cliente'];
   return '<div class="fin-section"><div class="fin-label">De quem foi a responsabilidade? (sua sugestão — o admin confirma)</div><div class="fin-grid">'+
     ks.map(function(k){return '<button class="fin-btn '+(_respSelec===k?'sel-warn':'')+'" onclick="selecionarResp(\''+k+'\')"><span class="ico">'+({equipe:'<i class=ic-caminhao></i>',separacao:'<i class=ic-loja></i>',fornecedor:'<i class=ic-fabrica></i>',cliente:'<i class=ic-usuario></i>'})[k]+'</span><span class="lbl">'+RESP_LABELS[k]+'</span></button>';}).join('')+'</div></div>';
+}
+// v72: lista lida da nota na saida (gravada em conf.leitura) — reaproveitada na chegada, sem foto nova
+function _notaItens(e){var x=e?extDe(e):null;var L=x&&x.conf&&x.conf.leitura;return (L&&L.itens&&L.itens.length)?L.itens:[];}
+function _pendIdx(desc){var d=normStr(desc);for(var i=0;i<_pendItens.length;i++){if(normStr(_pendItens[i].item)===d)return i;}return -1;}
+function pendDaNota(k){
+  var e=entById(execId);var it=_notaItens(e)[k];if(!it)return;
+  var i=_pendIdx(it.desc);
+  if(i>=0){_pendItens.splice(i,1);}
+  else{
+    var novo={item:it.desc,qtd:it.qtd,motivo:'',responsavel:'',respAdmin:'',entregue:false},vazio=-1;
+    for(var j=0;j<_pendItens.length;j++){if(!String(_pendItens[j].item||'').trim()&&!String(_pendItens[j].qtd||'').trim()){vazio=j;break;}}
+    if(vazio>=0)_pendItens[vazio]=novo;else _pendItens.push(novo);
+  }
+  renderFinalizacao(e);
 }
 function addPendItem(){_pendItens.push({item:'',qtd:'',motivo:'',responsavel:'',respAdmin:'',entregue:false});renderFinalizacao(entById(execId));}
 function removerPendItem(i){_pendItens.splice(i,1);renderFinalizacao(entById(execId));}
@@ -4120,6 +4143,6 @@ function rvInfoBotoes(root){
 })();
 function rvAVistaMais(){var p=document.getElementById('tAVista');if(p)p.classList.toggle('ep-tudo');}
 </script>
-<div class="rv-selo">ENTREGA v71</div>
+<div class="rv-selo">ENTREGA v72</div>
 </body>
 </html>
