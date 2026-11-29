@@ -357,6 +357,10 @@ i.ic-dot-azul{width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;ba
 #tAVista.ep-tudo .ep-fechar{display:inline}
 #tAVista.ep-tudo .ep-abrir{display:none}
 #tAVista:not(.ep-tudo) .ep-resto{display:none}
+/* ===== versao visivel ===== */
+.rv-selo{display:none!important}
+.rv-ver-login{text-align:center;font-size:12px;font-weight:600;color:#5C5A55;margin:-4px 0 16px;letter-spacing:.02em}
+.rv-ver-top{display:inline-block;font-size:11px;font-weight:600;color:#5C5A55;background:#F1EFEA;border-radius:999px;padding:3px 8px;margin-right:6px;white-space:nowrap;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -375,6 +379,7 @@ i.ic-dot-azul{width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;ba
     <div class="login-box">
       <img id="llLogo" class="login-logo" src="" alt="Revestir">
       <p class="login-sub">Sistema de Entregas</p>
+      <p class="rv-ver rv-ver-login"></p>
 
       <!-- Confirmacao de sessao restaurada (aparece quando o aparelho ja tinha um login salvo) -->
       <div id="loginConfirma" class="hidden">
@@ -417,7 +422,7 @@ i.ic-dot-azul{width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;ba
     <div style="display:flex;align-items:center;gap:8px">
       <span class="badge b-blue">ADMIN</span>
       <button class="btn btn-sm btn-ghost" id="btnModoMoto" style="display:none" onclick="modoMotorista()">Modo motorista</button>
-      <button class="btn btn-sm btn-ghost" onclick="doLogout()">Sair</button>
+      <span class="rv-ver rv-ver-top"></span><button class="btn btn-sm btn-ghost" onclick="doLogout()">Sair</button>
     </div>
   </div>
   <div class="tabs-wrap">
@@ -766,7 +771,7 @@ i.ic-dot-azul{width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;ba
     <img id="mlLogo" class="header-logo" src="" alt="">
     <div style="font-size:12px;font-weight:600;color:var(--mid)" id="motoNomeHdr"></div>
     <button class="btn btn-sm btn-ghost" id="btnModoGestao" style="display:none" onclick="modoGestao()">Modo gestão</button>
-    <button class="btn btn-sm btn-ghost" onclick="doLogout()">Sair</button>
+    <span class="rv-ver rv-ver-top"></span><button class="btn btn-sm btn-ghost" onclick="doLogout()">Sair</button>
   </div>
   <div class="tabs-wrap">
     <div class="tabs" id="tabsMoto">
@@ -4142,7 +4147,15 @@ function rvInfoBotoes(root){
   new MutationObserver(function(){rvInfoBotoes(el);}).observe(el,{childList:true,subtree:true});
 })();
 function rvAVistaMais(){var p=document.getElementById('tAVista');if(p)p.classList.toggle('ep-tudo');}
+// versao visivel: le o selo e escreve "Versao vNN" na tela de entrar e ao lado do Sair
+function rvMostrarVersao(){
+  var s=document.querySelector('.rv-selo');var m=s?/v\d+/.exec(s.textContent||''):null;var v=m?m[0]:'';
+  if(!v)return;
+  var a=document.querySelectorAll('.rv-ver');
+  for(var i=0;i<a.length;i++)a[i].textContent=(a[i].className.indexOf('rv-ver-login')>=0?'Versão ':'')+v;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',rvMostrarVersao);else rvMostrarVersao();
 </script>
-<div class="rv-selo">ENTREGA v72</div>
+<div class="rv-selo">ENTREGA v73</div>
 </body>
 </html>
