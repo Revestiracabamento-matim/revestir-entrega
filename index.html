@@ -4129,7 +4129,7 @@ function renderAVistaMoto(){
 
 
 // v71: explicacao vira um "?" ao lado do titulo — aparece so quando a pessoa pede
-function rvInfo(b){var c=b;while(c&&!(c.classList&&c.classList.contains('av-card')))c=c.parentNode;if(c)c.classList.toggle('rv-exp');}
+function rvInfo(b){var c=b;while(c&&!(c.classList&&c.classList.contains('av-card')))c=c.parentNode;if(c){c.classList.toggle('rv-exp');if(window.rvLembrarCard)rvLembrarCard(c);}}
 function rvInfoBotoes(root){
   if(!root)return;
   var cs=root.querySelectorAll('.av-card');
@@ -4155,7 +4155,26 @@ function rvMostrarVersao(){
   for(var i=0;i<a.length;i++)a[i].textContent=(a[i].className.indexOf('rv-ver-login')>=0?'Versão ':'')+v;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',rvMostrarVersao);else rvMostrarVersao();
+// v74: o que a pessoa abriu continua aberto quando a tela se atualiza sozinha
+(function(){
+  var ABERTOS={};
+  function chave(el,tit){var p=el.parentNode;while(p&&p!==document&&!p.id)p=p.parentNode;return ((p&&p.id)||'')+'|'+String(tit||'').replace(/\s+/g,' ').trim().replace(/\?+$/,'');}
+  function chDet(d){var s=d.querySelector('summary');return 'D:'+chave(d,s?s.textContent:'');}
+  function chCard(c){var t=c.querySelector('.av-tit');return 'C:'+chave(c,t?t.textContent:'');}
+  document.addEventListener('toggle',function(ev){var d=ev.target;if(!d||d.tagName!=='DETAILS')return;var k=chDet(d);if(d.open)ABERTOS[k]=1;else delete ABERTOS[k];},true);
+  window.rvLembrarCard=function(c){if(!c)return;var k=chCard(c);if(c.classList.contains('rv-exp'))ABERTOS[k]=1;else delete ABERTOS[k];};
+  function reaplicar(){
+    var tem=false,k;for(k in ABERTOS){tem=true;break;}
+    if(!tem)return;
+    var ds=document.querySelectorAll('details:not([open])'),i;
+    for(i=0;i<ds.length;i++){if(ABERTOS[chDet(ds[i])])ds[i].open=true;}
+    var cs=document.querySelectorAll('.av-card:not(.rv-exp)');
+    for(i=0;i<cs.length;i++){if(ABERTOS[chCard(cs[i])])cs[i].classList.add('rv-exp');}
+  }
+  window.rvReaplicarAbertos=reaplicar;
+  if(typeof MutationObserver!=='undefined'&&document.body)new MutationObserver(reaplicar).observe(document.body,{childList:true,subtree:true});
+})();
 </script>
-<div class="rv-selo">ENTREGA v73</div>
+<div class="rv-selo">ENTREGA v74</div>
 </body>
 </html>
