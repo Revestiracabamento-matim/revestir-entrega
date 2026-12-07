@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -361,6 +363,11 @@ i.ic-dot-azul{width:.62em;height:.62em;border-radius:50%;vertical-align:.04em;ba
 .rv-selo{display:none!important}
 .rv-ver-login{text-align:center;font-size:12px;font-weight:600;color:#5C5A55;margin:-4px 0 16px;letter-spacing:.02em}
 .rv-ver-top{display:inline-block;font-size:11px;font-weight:600;color:#5C5A55;background:#F1EFEA;border-radius:999px;padding:3px 8px;margin-right:6px;white-space:nowrap;vertical-align:middle}
+
+/* ===== v75: explicacoes fixas das telas do admin ficam atras do "?" (telas do motorista nao mudam) ===== */
+.rv-info.rv-on{background:#00635F;border-color:#00635F;color:#fff}
+.alert.rv-ajuda-tx{display:none;background:#F3F7F6;border-left:3px solid #00635F;line-height:1.55}
+.alert.rv-ajuda-tx.rv-ajuda-aberta{display:block}
 </style>
 </head>
 <body>
@@ -1289,7 +1296,14 @@ function diaBR(v){var t=normDia(v);var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(t);ret
 // Data de HOJE no fuso local (Brasil). toISOString() e UTC: apos as 21h gravava o dia seguinte,
 // corrompendo a dataEntrega — base do pos-venda D+3/45/90.
 function hojeISO(){var d=new Date();var m=d.getMonth()+1,dd=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd;}
-function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// imagem so de fonte confiavel: foto/assinatura gerada no aparelho (data:image) ou link https
+// v81: foto vinda do servico de fotos so entra como imagem (tipo image/* e base64 limpo)
+// v81: texto da dica que vai dentro de onmousemove="rvDica(event,'...')". O navegador desembrulha o atributo
+// uma vez antes de rodar; por isso protege para o JS e depois para o HTML (antes, um nome com < ou ' virava codigo ao passar o mouse)
+function rvDicaAttr(s){return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function rvFotoSrc(mime,b64){var m=/^image\/(jpeg|jpg|png|webp|heic|gif)$/i.test(String(mime||''))?mime:'image/jpeg';return 'data:'+m+';base64,'+String(b64||'').replace(/[^A-Za-z0-9+\/=]/g,'');}
+function rvImgSegura(u){u=String(u||'').trim();return (/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+\/=\s]+$/i.test(u)||/^https:\/\//i.test(u))?esc(u):'';}
 function sbadge(st){return '<span class="badge '+(SBADGE[st]||'b-gray')+'">'+(SLABELS[st]||st)+'</span>';}
 function closeModal(id){document.getElementById(id).classList.add('hidden');}
 function kmDist(e){return(e.kmSaida&&e.kmChegada&&e.kmChegada>e.kmSaida)?e.kmChegada-e.kmSaida:0;}
@@ -1578,7 +1592,7 @@ function openModalEnt(id){
   }
   if(e.assinatura){
     h+='<div class="pv-sec"><div class="pv-sec-title">Assinatura do cliente</div>'+
-      '<img src="'+e.assinatura+'" style="width:100%;max-height:110px;object-fit:contain;border:1px solid var(--border);border-radius:8px"></div>';
+      '<img src="'+rvImgSegura(e.assinatura)+'" style="width:100%;max-height:110px;object-fit:contain;border:1px solid var(--border);border-radius:8px"></div>';
   }
   if(e.ocorrencia){
     var nat=(e.ocorrencia.naturezas||[]).join(', ');
@@ -1830,8 +1844,8 @@ function renderBonus(){
   var _cl=document.getElementById('confLista');
   if(_cl)_cl.innerHTML=(S.conferentes||[]).length?(S.conferentes||[]).map(function(a,i){return '<span class="badge b-blue" style="font-size:12px;margin:0 6px 6px 0;padding:6px 10px">'+esc(a)+' <a href="#" onclick="delConferente('+i+');return false;" style="color:inherit;margin-left:4px">✕</a></span>';}).join(''):'<span style="font-size:12px;color:var(--danger)">Nenhum conferente cadastrado — o motorista vai ter de digitar o nome de quem conferiu.</span>';
   var _gl=document.getElementById('gestLista');
-  if(_gl)_gl.innerHTML=(S.gestoresDir||[]).length?(S.gestoresDir||[]).map(function(g){return '<span class="badge b-blue" style="font-size:12px;margin:0 6px 6px 0;padding:6px 10px">'+esc(g)+' <a href="#" onclick="delGestorDir(\''+esc(g).replace(/'/g,'')+'\');return false" style="color:var(--danger);text-decoration:none;margin-left:6px">✕</a></span>';}).join(''):'<div style="font-size:12px;color:var(--muted)">Nenhum gestor na lista.</div>';
-  document.getElementById('ajLista').innerHTML=(S.ajudantes||[]).length?(S.ajudantes||[]).map(function(a){return '<span class="badge b-blue" style="font-size:12px;margin:0 6px 6px 0;padding:6px 10px">'+esc(a)+' <a href="#" onclick="delAjudante(\''+esc(a).replace(/'/g,'')+'\');return false" style="color:var(--danger);text-decoration:none;margin-left:6px">✕</a></span>';}).join(''):'<div style="font-size:12px;color:var(--muted)">Nenhum ajudante cadastrado.</div>';
+  if(_gl)_gl.innerHTML=(S.gestoresDir||[]).length?(S.gestoresDir||[]).map(function(g){return '<span class="badge b-blue" style="font-size:12px;margin:0 6px 6px 0;padding:6px 10px">'+esc(g)+' <a href="#" onclick="delGestorDir(\''+esc(String(g||'').replace(/'/g,''))+'\');return false" style="color:var(--danger);text-decoration:none;margin-left:6px">✕</a></span>';}).join(''):'<div style="font-size:12px;color:var(--muted)">Nenhum gestor na lista.</div>';
+  document.getElementById('ajLista').innerHTML=(S.ajudantes||[]).length?(S.ajudantes||[]).map(function(a){return '<span class="badge b-blue" style="font-size:12px;margin:0 6px 6px 0;padding:6px 10px">'+esc(a)+' <a href="#" onclick="delAjudante(\''+esc(String(a||'').replace(/'/g,''))+'\');return false" style="color:var(--danger);text-decoration:none;margin-left:6px">✕</a></span>';}).join(''):'<div style="font-size:12px;color:var(--muted)">Nenhum ajudante cadastrado.</div>';
   var r=calcBonusEquipe(S.entregas,bc);var eq=r.equipe;
   document.getElementById('bonusEquipeResumo').innerHTML='<div class="card"><div class="card-hd"><span class="card-title">Equipe no mês</span></div>'+
     '<div class="metrics c4">'+
@@ -2083,7 +2097,7 @@ function openExec(id){
   _confQuem='';_confSep='';_confItens=false;_confFoto=false;_kmSaidaTmp='';_recebNome='';_recConf=false;
   _fotos={};_leit=null; // v66
   if(e.status==='agendado')preSelecionarEquipe(e);
-  document.getElementById('finTitulo').textContent=esc(e.cliente);
+  document.getElementById('finTitulo').textContent=e.cliente||'';
   renderExecStep(e);
   document.getElementById('finScreen').classList.remove('hidden');
   window.scrollTo(0,0);
@@ -2100,7 +2114,7 @@ var _eqSelec = {}; // ajudantes na viagem
 var _pendItens = []; // itens que ficaram faltando (Parcial) ou com problema (Total)
 var _respSelec = ''; // responsável sugerido (legado)
 var _temDano = false; // marcou 'teve problema' fora do fluxo Parcial
-function _btnEq(n){var sel=!!_eqSelec[n];return '<button class="fin-btn '+(sel?'sel-ok':'')+'" onclick="toggleEq(\''+esc(n).replace(/'/g,'')+'\')"><span class="ico">'+(sel?'<i class=ic-ok></i>':'<i class=ic-usuario></i>')+'</span><span class="lbl">'+esc(n)+'</span></button>';}
+function _btnEq(n){var sel=!!_eqSelec[n];return '<button class="fin-btn '+(sel?'sel-ok':'')+'" onclick="toggleEq(\''+esc(String(n||'').replace(/'/g,''))+'\')"><span class="ico">'+(sel?'<i class=ic-ok></i>':'<i class=ic-usuario></i>')+'</span><span class="lbl">'+esc(n)+'</span></button>';}
 function toggleEq(n){_eqSelec[n]=!_eqSelec[n];var e=entById(execId);renderExecStep(e);}
 function preSelecionarEquipe(e){_eqSelec={};var x=extDe(e);if(x.equipe.length){x.equipe.forEach(function(a){_eqSelec[a]=true;});return;}
   var hoje=hojeISO();var ult=S.entregas.filter(function(z){return normStr(z.motoristaId)===normStr(me.id)&&z.horaSaida&&normDia(new Date(z.horaSaida).toISOString())===hoje&&extDe(z).equipe.length;}).sort(function(a,b){return b.horaSaida-a.horaSaida;})[0];
@@ -2974,7 +2988,7 @@ function rvGBarraH(itens,o){
   lista.forEach(function(x){
     var v=Number(x.valor)||0, w=Math.max(0.6,v/max*100), cor=x.cor||rvCorDe(x.nome);
     var dica=_gEsc(x.nome)+'<br><b>'+_gVal(v,o)+'</b>'+(x.sub?('<br>'+_gEsc(x.sub)):'');
-    h+='<div class="av-bh-l" onmousemove="rvDica(event,\''+dica.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()">'+
+    h+='<div class="av-bh-l" onmousemove="rvDica(event,\''+rvDicaAttr(dica)+'\')" onmouseleave="rvDicaSair()">'+
        '<div class="av-bh-n"><span class="av-ponto" style="background:'+cor+'"></span>'+_gEsc(cel?_avNomeCurto(x.nome):x.nome)+'</div>'+
        '<div class="av-bh-t"><div class="av-bh-b" style="width:'+w.toFixed(1)+'%;background:'+cor+'"></div></div>'+
        '<div class="av-bh-v">'+(o.unidade?_gVal(v,o):(o.curto?fmtShort(v):brl(v)))+'</div>'+
@@ -3020,7 +3034,7 @@ function rvGBarraV(itens,o){
     var xx=i*lg+(lg-bw)/2, yy=base-alt;
     var dica=_gEsc(x.rot||x.nome)+'<br><b>'+_gVal(v,o)+'</b>'+(x.sub?('<br>'+_gEsc(x.sub)):'');
     s+='<rect x="'+xx.toFixed(1)+'" y="'+yy.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+alt.toFixed(1)+'" rx="4" ry="4" fill="'+(x.cor||cor)+'"'+
-      ' onmousemove="rvDica(event,\''+dica.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot||'')+': '+_gVal(v,o)+'</title></rect>';
+      ' onmousemove="rvDica(event,\''+rvDicaAttr(dica)+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot||'')+': '+_gVal(v,o)+'</title></rect>';
     if(o.rotulos!==false)
       s+='<text x="'+(xx+bw/2).toFixed(1)+'" y="'+(H-7)+'" text-anchor="middle" font-size="'+(cel?11:12)+'" fill="'+RV_MUDO+'">'+_gEsc(x.rot||'')+'</text>';
   });
@@ -3059,9 +3073,9 @@ function rvGDuplas(itens,o){
     var d1=_gEsc(x.rot)+'<br>'+_gEsc(o.rotA||'Vendido')+': <b>'+brl(a)+'</b>';
     var d2=_gEsc(x.rot)+'<br>'+_gEsc(o.rotB||'Recebido')+': <b>'+brl(b)+'</b>';
     if(a>0)s+='<rect x="'+x0.toFixed(1)+'" y="'+(base-ha).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+ha.toFixed(1)+'" rx="4" ry="4" fill="'+cA+'"'+
-      ' onmousemove="rvDica(event,\''+d1.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()"></rect>';
+      ' onmousemove="rvDica(event,\''+rvDicaAttr(d1)+'\')" onmouseleave="rvDicaSair()"></rect>';
     if(b>0)s+='<rect x="'+(x0+bw+2).toFixed(1)+'" y="'+(base-hb).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+hb.toFixed(1)+'" rx="4" ry="4" fill="'+cB+'"'+
-      ' onmousemove="rvDica(event,\''+d2.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()"></rect>';
+      ' onmousemove="rvDica(event,\''+rvDicaAttr(d2)+'\')" onmouseleave="rvDicaSair()"></rect>';
     s+='<text x="'+(x0+bw+1).toFixed(1)+'" y="'+(H-7)+'" text-anchor="middle" font-size="'+(cel?11:12)+'" fill="'+RV_MUDO+'">'+_gEsc(x.rot||'')+'</text>';
   });
   s+='</svg>';
@@ -3166,10 +3180,10 @@ function rvGDias(itens,o){
     if(v>0){
       var alt=Math.max(2,(base-topo)*(v/max));
       s+='<rect x="'+xx.toFixed(1)+'" y="'+(base-alt).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+alt.toFixed(1)+'" rx="2" ry="2" fill="'+(ehHoje?RV_COR_AT:cor)+'"'+
-        ' onmousemove="rvDica(event,\''+dica.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot)+': '+_gVal(v,o)+'</title></rect>';
+        ' onmousemove="rvDica(event,\''+rvDicaAttr(dica)+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot)+': '+_gVal(v,o)+'</title></rect>';
     }else{
       s+='<rect x="'+xx.toFixed(1)+'" y="'+(base-2).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="2" fill="'+RV_MUDO+'" opacity="0.45"'+
-        ' onmousemove="rvDica(event,\''+dica.replace(/'/g,'&#39;')+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot)+': '+(o.zero||'nenhuma')+'</title></rect>';
+        ' onmousemove="rvDica(event,\''+rvDicaAttr(dica)+'\')" onmouseleave="rvDicaSair()"><title>'+_gEsc(x.rot)+': '+(o.zero||'nenhuma')+'</title></rect>';
     }
   });
   var passo=cel?5:(lista.length>20?2:1);
@@ -3404,7 +3418,7 @@ function fotoVer(fileId,elId){
   chamarFotos({action:'ver',token:_token,fileId:fileId},
     function(res){
       if(!res||!res.ok){el.innerHTML='<div style="font-size:12px;color:var(--danger)">'+esc((res&&res.erro)||'Não consegui abrir a foto.')+'</div>';return;}
-      el.innerHTML='<img src="data:'+(res.mime||'image/jpeg')+';base64,'+res.b64+'" style="width:100%;border-radius:8px;border:1px solid var(--border)">';
+      el.innerHTML='<img src="'+rvFotoSrc(res.mime,res.b64)+'" style="width:100%;border-radius:8px;border:1px solid var(--border)">';
     },
     function(){el.innerHTML='<div style="font-size:12px;color:var(--danger)">Sem conexão para abrir a foto.</div>';});
 }
@@ -4174,7 +4188,31 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.rvReaplicarAbertos=reaplicar;
   if(typeof MutationObserver!=='undefined'&&document.body)new MutationObserver(reaplicar).observe(document.body,{childList:true,subtree:true});
 })();
+
+// v75: as faixas fixas de explicacao das telas do admin ficam atras do "?". Nada e apagado: tocar no "?" mostra o texto.
+function rvAjudaAbrir(b){
+  var abre=!b.classList.contains('rv-on');
+  b.classList.toggle('rv-on',abre);
+  String(b.getAttribute('data-alvo')||'').split(',').forEach(function(id){var a=document.getElementById(id);if(a)a.classList.toggle('rv-ajuda-aberta',abre);});
+}
+(function rvAjudaTelas(){
+  try{
+    var als=document.querySelectorAll('#tNovaEnt .card>.alert,#tCombust .card>.alert,#tBonus .card>.alert,#tMotoristas .card>.alert');
+    for(var i=0;i<als.length;i++){
+      var a=als[i];
+      if(a.id||!String(a.textContent||'').replace(/\s+/g,'').length)continue;
+      var tit=a.parentNode.querySelector('.card-title');if(!tit)continue;
+      a.id='rvAj'+(i+1);a.classList.add('rv-ajuda-tx');
+      var b=tit.querySelector('.rv-info[data-alvo]');
+      if(b){b.setAttribute('data-alvo',b.getAttribute('data-alvo')+','+a.id);continue;}
+      b=document.createElement('button');b.type='button';b.className='rv-info';b.textContent='?';
+      b.setAttribute('aria-label','O que é isto?');b.setAttribute('data-alvo',a.id);
+      b.onclick=function(){rvAjudaAbrir(this);};
+      tit.appendChild(b);
+    }
+  }catch(e){console.error('[rvAjudaTelas]',e);}
+})();
 </script>
-<div class="rv-selo">ENTREGA v74</div>
+<div class="rv-selo">ENTREGA v75</div>
 </body>
 </html>
