@@ -1626,7 +1626,7 @@ function openModalEnt(id){
   }
   if(e.assinatura){
     h+='<div class="pv-sec"><div class="pv-sec-title">Assinatura do cliente</div>'+
-      '<img src="'+rvImgSegura(e.assinatura)+'" style="width:100%;max-height:110px;object-fit:contain;border:1px solid var(--border);border-radius:8px"></div>';
+      '<img src="'+rvImgSegura(e.assinatura)+'" style="width:100%;max-height:110px;object-fit:contain;border:1px solid var(--border);border-radius:8px">'+(xp.receb&&xp.receb.nome?'<div style="font-size:13px;margin-top:6px"><strong>Nome de quem recebeu:</strong> '+esc(xp.receb.nome)+(xp.receb.em?' <span style="color:var(--muted)">('+fmtDT(xp.receb.em)+')</span>':'')+'</div>':'')+'</div>';
   }
   if(e.ocorrencia){
     var nat=(e.ocorrencia.naturezas||[]).join(', ');
@@ -2130,7 +2130,7 @@ function openExec(id){
   // v65: a conferencia e da viagem — comeca zerada a cada saida
   _confQuem='';_confSep='';_confItens=false;_confFoto=false;_kmSaidaTmp='';_recebNome='';_recConf=false;cbZerar();
   _fotos={};_leit=null; // v66
-  _sigImg='';_sigTraco=0; // v78
+  _sigImg='';_sigTraco=0;_finDe=''; // v78
   if(e.status==='agendado')preSelecionarEquipe(e);
   document.getElementById('finTitulo').textContent=e.cliente||'';
   renderExecStep(e);
@@ -2226,6 +2226,8 @@ function renderFinalizacao(e){
   var desc=e.ocorrencia?e.ocorrencia.desc||'':'';
   var foto=e.fotoEnviada?true:false;
   var kmCh=e.kmChegada||'';
+  if(_finDe===String(e.id)){var _d0=document.getElementById('finDesc'),_k0=document.getElementById('finKmCh');if(_d0)desc=_d0.value;if(_k0)kmCh=_k0.value;}
+  _finDe=String(e.id);
   var h='<div class="alert alert-orange" style="margin-bottom:16px"><i class=ic-relogio></i> Em rota desde '+fmtDT(e.horaSaida)+(e.kmSaida?' — KM saída: '+e.kmSaida:'')+'</div>'+
     // PERGUNTA 1 — Como foi?
     '<div class="fin-section">'+
@@ -2250,6 +2252,8 @@ function renderFinalizacao(e){
     '<div class="fin-label">Descreva o que aconteceu</div>'+
     '<textarea id="finDesc" style="width:100%;padding:13px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-family:inherit;resize:none;height:80px" placeholder="Ex: piso 57500 quebrou 02 caixas...">'+esc(desc)+'</textarea>'+
     '</div>'+
+    _secRecebimento()+
+    secCobrancaChegada(e)+
     // FOTO
     (FOTOS_URL?_secFotosEntrega():'')+
     '<div class="fin-section" style="'+(FOTOS_URL?'display:none;':'')+'background:white;border:1px solid var(--border);border-radius:12px;padding:14px">'+
@@ -2259,19 +2263,12 @@ function renderFinalizacao(e){
     '<div style="font-size:12px;color:var(--muted)">Obrigatório — sem marcar, a entrega não finaliza</div></div>'+
     '</div>'+
     '</div>'+
-    secCobrancaChegada(e)+
-    _secRecebimento()+
     // KM
     '<div class="fin-section">'+
     '<div class="fin-label"><i class=ic-numero></i> KM de chegada '+(_resSelec.Retirada?'(opcional)':'<span style="color:var(--danger)">*</span>')+'</div>'+
     '<input type="number" id="finKmCh" placeholder="ex: 45280" inputmode="numeric" value="'+kmCh+'" style="width:100%;padding:13px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit">'+
     '</div>'+
-    // ASSINATURA (só mostra se EXIGIR_ASSINATURA e não for Retirada)
-    (!_resSelec.Retirada&&EXIGIR_ASSINATURA?
-      '<div class="fin-section">'+
-      '<div class="fin-label"><i class=ic-assinatura></i> Assinatura do cliente <span style="color:var(--danger)">*</span></div>'+
-      '<div class="sig-wrap"><canvas id="sigCanvas" height="130"></canvas><button class="sig-clear" onclick="clearSig()">Limpar</button></div>'+
-      '</div>':'') +
+    _secQuemRecebeu()+
     // BOTÕES
     '<div class="fin-actions">'+
     '<button class="btn btn-ghost btn-block" style="padding:15px;font-size:14px" onclick="salvarParcialEnt()"><i class=ic-salvar></i> Salvar para depois</button>'+
@@ -2476,15 +2473,13 @@ function confirmarEnt(){
   if(_resSelec.Parcial&&!itensRestantes.length){alert('Entrega parcial: escreva o que ficou faltando (ou desmarque "Entregue" de algum item, ou marque Total se já entregou tudo).');return;}
   if(_temDano&&!_resSelec.Parcial&&!itensRestantes.length){alert('Marque qual produto teve problema (ou selecione "Não, tudo certo" acima).');return;}
   if(usaItens&&itensRestantes.some(function(i){return !i.motivo||!i.responsavel;})){alert('Em cada item marcado, escolha o que houve e de quem foi a responsabilidade.');return;}
-  if(!retirada&&EXIGIR_ASSINATURA&&!hasSig()){alert('Peça para o cliente assinar com o dedo no quadro "Assinatura do cliente". Sem ela a entrega não pode ser finalizada.');var _sq=document.getElementById('sigCanvas');if(_sq)_sq.scrollIntoView({block:'center'});return;}
+  if(!retirada&&!_recConf){alert('Peça para o cliente conferir os produtos com a nota AGORA e marque "Cliente conferiu na hora". Produto errado se resolve com o caminhão ainda lá.');return;}
   // v35: foto no grupo e regra da loja — sem ela a entrega nao fecha.
   if(!retirada&&!_fotoSel){alert(FOTOS_URL?'Fotografe os produtos entregues. Sem foto a entrega não pode ser finalizada.':'Mande a foto do produto entregue no grupo e marque o quadradinho "Foto enviada no grupo". Sem isso a entrega não pode ser finalizada.');return;}
   if(!retirada&&FOTOS_URL&&!_fotos.assinada){alert('Fotografe a nota assinada pelo cliente no campo "Recebido e Conferido por".');return;}
   var kmEl=document.getElementById('finKmCh');
   // v65: quem recebeu, cliente conferiu, km de chegada coerente
   var _rn=String(_recebNome||'').trim();
-  if(!_rn){alert('Escreva o nome de quem recebeu os produtos.');return;}
-  if(!retirada&&!_recConf){alert('Peça para o cliente conferir os produtos com a nota AGORA e marque "Cliente conferiu na hora". Produto errado se resolve com o caminhão ainda lá.');return;}
   var _kc=kmEl&&kmEl.value?parseInt(kmEl.value,10):NaN;
   if(!retirada){
     if(!isFinite(_kc)||_kc<=0){alert('Informe o KM de chegada (o número do painel do caminhão).');return;}
@@ -2492,6 +2487,8 @@ function confirmarEnt(){
     if(e.kmSaida&&_kc-e.kmSaida>600){alert('Mais de 600 km nesta viagem? Confira o KM de chegada.');return;}
   }
   if(!cbConferirChegada(e))return;
+  if(!_rn){alert('Escreva o nome de quem recebeu os produtos, de um jeito que dê para ler.');return;}
+  if(!retirada&&EXIGIR_ASSINATURA&&!hasSig()){alert('Peça para o cliente assinar com o dedo no quadro "Assinatura do cliente". Sem ela a entrega não pode ser finalizada.');var _sq=document.getElementById('sigCanvas');if(_sq)_sq.scrollIntoView({block:'center'});return;}
   cbGravarChegada(e);
   extDe(e).receb={nome:_rn,conferiu:!!_recConf,em:Date.now()};
   e.kmChegada=isFinite(_kc)&&_kc>0?_kc:e.kmChegada;
@@ -2537,9 +2534,9 @@ function renderAndamento(e){
 
 // ========== ASSINATURA ==========
 // v78: a tela e redesenhada a cada toque; o desenho fica guardado em _sigImg e volta para o quadro
-var _sigImg='',_sigTraco=0;
+var _sigImg='',_sigTraco=0,_finDe='';
 function initSig(){
-  var c=document.getElementById('sigCanvas');if(!c||c._pronto)return;
+  var c=document.getElementById('sigCanvas');if(!c||c._pronto||!c.offsetWidth)return;
   c._pronto=true;c.width=c.offsetWidth||300;
   var x=sigCtx=c.getContext('2d');sigDraw=false;
   x.strokeStyle='#111827';x.lineWidth=2;x.lineCap='round';x.lineJoin='round';
@@ -3504,7 +3501,14 @@ function _togVisual(id,on,ico){
 }
 function togConfItens(){_confItens=!_confItens;_togVisual('btConfItens',_confItens,'<i class=ic-lista></i>');}
 function togConfFoto(){_confFoto=!_confFoto;_togVisual('btConfFoto',_confFoto,'<i class=ic-camera></i>');}
-function togRecConf(){_recConf=!_recConf;_togVisual('btRecConf',_recConf,'<i class=ic-nota></i>');}
+function togRecConf(){
+  _recConf=!_recConf;_togVisual('btRecConf',_recConf,'<i class=ic-nota></i>');
+  if(!_recConf)clearSig(); // voltou para conferir: assina de novo
+  var a=document.getElementById('sigAberta'),f=document.getElementById('sigFechada');
+  if(a)a.style.display=_recConf?'':'none';
+  if(f)f.style.display=_recConf?'none':'';
+  if(_recConf)initSig();
+}
 function _secConferencia(){
   var L=listaConferentes();
   var campo=L.length?
@@ -3528,12 +3532,22 @@ function _secConferencia(){
     '</div>';
 }
 function _secRecebimento(){
-  var ret=!!_resSelec.Retirada;
+  if(_resSelec.Retirada)return '';
   return '<div class="fin-section" style="background:#F0FAF8;border:1px solid var(--teal);border-radius:12px;padding:12px">'+
-    '<div class="fin-label"><i class=ic-usuario></i> Quem recebeu <span style="color:var(--danger)">*</span></div>'+
-    '<input type="text" id="recebNome" value="'+esc(_recebNome)+'" oninput="_recebNome=this.value" placeholder="Nome de quem recebeu" style="width:100%;padding:13px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-family:inherit">'+
-    (ret?'':('<div class="fin-grid" style="margin-top:10px">'+_btnTog('btRecConf',_recConf,'<i class=ic-nota></i>','Cliente conferiu os produtos com a nota, na hora','togRecConf()')+'</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-top:4px">Se o cliente achar produto errado agora, marque "Entrega parcial" e escolha "Produto errado / trocado": a troca já sai registrada.</div>'))+
+    '<div class="fin-label"><i class=ic-nota></i> Conferência com o cliente <span style="color:var(--danger)">*</span></div>'+
+    '<div class="fin-grid">'+_btnTog('btRecConf',_recConf,'<i class=ic-nota></i>','Cliente conferiu os produtos com a nota, na hora','togRecConf()')+'</div>'+
+    '<div style="font-size:11px;color:var(--muted);margin-top:4px">Se o cliente achar produto errado agora, marque "Entrega parcial" e escolha "Produto errado / trocado": a troca já sai registrada.</div>'+
+    '</div>';
+}
+// nome legivel de quem recebeu junto da assinatura (a pessoa pode so rubricar)
+function _secQuemRecebeu(){
+  var ret=!!_resSelec.Retirada,ass=!ret&&EXIGIR_ASSINATURA;
+  return '<div class="fin-section" style="background:#F0FAF8;border:1px solid var(--teal);border-radius:12px;padding:12px">'+
+    '<div class="fin-label"><i class=ic-usuario></i> Nome de quem recebeu <span style="color:var(--danger)">*</span></div>'+
+    '<input type="text" id="recebNome" autocomplete="off" value="'+esc(_recebNome)+'" oninput="_recebNome=this.value" placeholder="Nome e sobrenome, escrito por você" style="width:100%;padding:13px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:inherit">'+
+    (ass?'<div class="fin-label" style="margin-top:14px"><i class=ic-assinatura></i> Assinatura do cliente <span style="color:var(--danger)">*</span></div>'+
+      '<div id="sigFechada" style="font-size:13px;color:var(--mid);background:white;border:1.5px dashed var(--border);border-radius:10px;padding:14px;'+(_recConf?'display:none':'')+'">Primeiro o cliente confere os produtos. Marque "Cliente conferiu" acima para liberar a assinatura.</div>'+
+      '<div id="sigAberta" style="'+(_recConf?'':'display:none')+'"><div class="sig-wrap"><canvas id="sigCanvas" height="130"></canvas><button type="button" class="sig-clear" onclick="clearSig()">Limpar</button></div></div>':'')+
     '</div>';
 }
 function _secConfRecebModal(e){
@@ -4273,7 +4287,7 @@ function rvAjudaAbrir(b){
   }catch(e){console.error('[rvAjudaTelas]',e);}
 })();
 </script>
-<div class="rv-selo">ENTREGA v78</div>
+<div class="rv-selo">ENTREGA v79</div>
 <style id="fmCss">
 /* Visual comum: painel de vendas, app de entrega e RH */
 :root{
